@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Péndulo con rueda 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: póster de laboratorio, preciso y sobrio — el banco de pruebas antes de imprimir.
+   IDEA: el banco de pruebas: el péndulo real en 3D + el osciloscopio que miraría en el monitor serie.
+   PICTURE: escena 3D grande del diseño v3 (Ø150, brazo 140 mm, topes ±23°) con trazas en vivo debajo.
+   COLOUR and TYPE: banda azul Oxford #0b1f4b, paneles blancos, magenta #e0115f para θ; Red Hat Display/Text.
+   LAYOUT: escena + panel de control lado a lado, trazas abajo; apilado bajo 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#ffffff,#0e1a3a);--ink:light-dark(#0b1f4b,#e7ecf8);--mute:light-dark(#53617f,#97a3c2);--line:light-dark(#d5dbe8,#22305a);--band:#0b1f4b;--acc:#e0115f;--u:light-dark(#0a7bd6,#4fb0ff);--w:light-dark(#178a5c,#47d19a);--sky:light-dark(#dde4f1,#0a1533);--floor:light-dark(#c3cbdb,#1a2647)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:22px max(4vw,16px) 20px}
+h1{font:700 clamp(26px,3.4vw,40px)/1.05 "Red Hat Display",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:#c6d0ea;max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px max(2vw,12px);max-width:1400px;margin:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.fig{position:relative;min-height:440px;height:58vh;overflow:hidden;border-radius:10px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:12px;top:12px;display:grid;grid-template-columns:repeat(5,auto);gap:4px 16px;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:8px 12px;border-radius:8px;font:500 13px/1.3 "Red Hat Mono",monospace;pointer-events:none}
+.hud b{display:block;font:500 12px "Red Hat Text",sans-serif;color:var(--mute)}
+.hud span{white-space:nowrap}
+.state{position:absolute;right:12px;top:12px;padding:6px 12px;border-radius:99px;font:600 13px "Red Hat Text",sans-serif;background:var(--acc);color:#fff}
+.state.on{background:#178a5c}
+.tip{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none}
+aside{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+h2{font:700 17px "Red Hat Display",sans-serif;margin:4px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;flex:1 1 auto}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--u);outline-offset:2px}
+label{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px;align-items:center}
+label input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--acc);height:28px}
+label output{font:500 13px "Red Hat Mono",monospace;white-space:nowrap}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;min-height:32px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.num{display:flex;flex-direction:column;font-size:12px;color:var(--mute)}
+.num input{font:16px "Red Hat Mono",monospace;width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+details{border-top:1px solid var(--line);padding-top:8px}
+summary{font:700 15px "Red Hat Display",system-ui,sans-serif;cursor:pointer;min-height:32px}
+.note{font-size:13px;color:var(--mute);margin:4px 0}
+.res{font:600 15px "Red Hat Text",sans-serif;color:var(--acc)}
+.scope{grid-column:1/-1;padding:12px 14px}
+.scope .fig{height:300px;min-height:300px}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.fig{height:52vh;min-height:360px}.hud{grid-template-columns:repeat(3,auto)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>Péndulo con rueda de reacción · simulación 3D</h1>
+<p>Tu ensamble Pendulo_Rueda_Reaccion_v3 tal como está impreso: rueda Ø150 sobre GM4108, eje de la rueda a 140 mm del pivote, topes a ±23°. Planta no lineal con el mismo lazo del firmware: muestreo Ts, cuantización del AMT103 (2048 PPR ×4) y del AS5600, derivada filtrada, saturación y apagado al caer.</p>
+</header>
+<main>
+<section class="card fig" id="scene">
+  <div class="hud" id="hud"></div>
+  <div class="state" id="st">Controlador apagado</div>
+  <div class="tip"><span id="cad">Cargando geometría…</span> · Arrastra para girar la cámara · rueda del ratón para acercar · teclas ← → para empujar</div>
+</section>
+<aside class="card">
+  <div class="row">
+    <button class="pri" id="bRel">Soltar desde θ₀</button>
+    <button id="bPause">Pausa</button>
+  </div>
+  <div class="row">
+    <button id="bL">← Empujar</button>
+    <button id="bR">Empujar →</button>
+  </div>
+  <label>Ángulo inicial θ₀ <output id="o_th0"></output><input type="range" id="th0" min="-20" max="20" step="0.5" value="5"></label>
+  <label>Golpe de par d <output id="o_d"></output><input type="range" id="damp" min="0" max="0.3" step="0.005" value="0.08"></label>
+  <label>Voltaje máximo Umax <output id="o_U"></output><input type="range" id="Umax" min="2" max="10" step="0.5" value="6"></label>
+  <label>Periodo de muestreo Ts <output id="o_Ts"></output><input type="range" id="Ts" min="1" max="30" step="1" value="5"></label>
+  <label>Error del cero th_bias <output id="o_b"></output><input type="range" id="bias" min="-3" max="3" step="0.1" value="0"></label>
+  <label>Velocidad de reproducción <output id="o_sp"></output><input type="range" id="speed" min="0.05" max="1" step="0.05" value="1"></label>
+  <div class="grid2">
+    <span class="chk"><input type="checkbox" id="cOn" checked>Controlador</span>
+    <span class="chk"><input type="checkbox" id="cQ" checked>Cuantización</span>
+    <span class="chk"><input type="checkbox" id="cTrim">Auto-ajuste del cero</span>
+    <span class="chk"><input type="checkbox" id="cArm" checked>Re-armar si |θ|&lt;2°</span>
+  </div>
+  <details open>
+    <summary>Ganancias K (u = −K·x)</summary>
+    <div class="grid3">
+      <span class="num">K_θ<input id="k1" inputmode="decimal" value="-152.8"></span>
+      <span class="num">K_θ̇<input id="k2" inputmode="decimal" value="-13.93"></span>
+      <span class="num">K_ψ̇<input id="k3" inputmode="decimal" value="-0.416"></span>
+    </div>
+    <p class="note">Por defecto: las del ganancias.h actual. Recalcula con pesos de Bryson (LQR discreto a Ts):</p>
+    <div class="grid3">
+      <span class="num">θmax [°]<input id="w1" inputmode="decimal" value="3"></span>
+      <span class="num">θ̇max [rad/s]<input id="w2" inputmode="decimal" value="1"></span>
+      <span class="num">ψ̇max [rad/s]<input id="w3" inputmode="decimal" value="60"></span>
+    </div>
+    <div class="row" style="margin-top:8px"><button id="bLqr">Recalcular LQR</button><button id="bKdef">Volver a ganancias.h</button></div>
+    <p class="note" id="poles"></p>
+  </details>
+  <details>
+    <summary>Parámetros físicos</summary>
+    <div class="grid2" id="pars"></div>
+    <p class="note">m_tot, l_cm, J_tot y Jw calculados de tu CAD con las masas del presupuesto (PETG/PLA con infill, M5, motor). Km y Ke son estimaciones: cámbialos por los de identificacion.m.</p>
+  </details>
+  <details>
+    <summary>Ángulo máximo recuperable</summary>
+    <p class="note">Busca por bisección el mayor θ₀ del que el lazo vuelve a la vertical con los ajustes actuales.</p>
+    <div class="row"><button id="bMax">Calcular</button></div>
+    <p class="res" id="maxres"></p>
+  </details>
+</aside>
+<section class="card scope">
+  <div class="leg"><span><i style="background:var(--acc)"></i>θ [°]</span><span><i style="background:var(--u)"></i>u [V]</span><span><i style="background:var(--w)"></i>ψ̇ [rad/s] ÷ 5</span><span>Ventana de 6 s</span><span style="flex:1"></span><button id="bCsv" style="flex:0 0 auto;min-height:36px">Copiar CSV (10 s)</button></div>
+  <div class="fig"><canvas id="sc"></canvas></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), D2R=Math.PI/180;
+// ---------- parámetros (pendulo-v3-diseno) ----------
+const P={m_tot:0.21676,l_cm:0.12243,J_tot:3.9941e-3,Jw:2.7493e-4,Km:0.02,Ke:0.26,bp:1e-4,bw:1e-5,g:9.81};
+const PL={m_tot:'m_tot [kg]',l_cm:'l_cm [m]',J_tot:'J_tot [kg·m²]',Jw:'Jw [kg·m²]',Km:'Km [N·m/V]',Ke:'Ke [V·s/rad]',bp:'bp [N·m·s]',bw:'bw [N·m·s]'};
+$('pars').innerHTML=Object.keys(PL).map(k=>`<span class="num">${PL[k]}<input id="p_${k}" inputmode="decimal" value="${P[k]}"></span>`).join('');
+const KDEF=[-152.8,-13.93,-0.416];
+const C={TH_LIM:23*D2R,OFF:20*D2R,ARM:2*D2R,TAU:0.01,QTH:2*Math.PI/8192,QPS:2*Math.PI/4096,TRIM:5e-4,DUR:0.02};
+let K=KDEF.slice();
+const readP=()=>{for(const k in PL){const v=parseFloat($('p_'+k).value);if(isFinite(v))P[k]=v}};
+const cfg=()=>({Umax:+$('Umax').value,Ts:$('Ts').value/1000,bias:$('bias').value*D2R,on:$('cOn').checked,q:$('cQ').checked,trim:$('cTrim').checked,arm:$('cArm').checked});
+// ---------- planta + controlador (idéntico al firmware) ----------
+function makeSim(th0,c){return{t:0,th:th0,dth:0,psi:0,dpsi:0,u:0,tau:0,next:0,act:c.on,thp:null,psp:0,dthf:0,dpsf:0,delta:0,dist:0,distEnd:0,thu:th0}}
+function ctrl(s,c){
+  const qz=(x,q)=>c.q?Math.round(x/q)*q:x;
+  const thm=qz(s.th+c.bias,C.QTH), psm=qz(s.psi,C.QPS);
+  if(s.thp===null){s.thp=thm;s.psp=psm}
+  const a=c.Ts/(C.TAU+c.Ts);
+  s.dthf+=a*((thm-s.thp)/c.Ts-s.dthf); s.dpsf+=a*((psm-s.psp)/c.Ts-s.dpsf);
+  s.thp=thm;s.psp=psm;
+  const th=thm-s.delta; s.thu=th;
+  if(s.act&&Math.abs(th)>C.OFF)s.act=false;
+  if(!s.act&&c.on&&c.arm&&Math.abs(th)<C.ARM)s.act=true;
+  if(!c.on)s.act=false;
+  let u=s.act?-(K[0]*th+K[1]*s.dthf+K[2]*s.dpsf):0;
+  s.u=Math.max(-c.Umax,Math.min(c.Umax,u));
+  if(c.trim&&s.act)s.delta-=C.TRIM*c.Ts*s.dpsf;
+}
+function step(s,c,dt){
+  if(s.t>=s.next-1e-12){ctrl(s,c);s.next+=c.Ts}
+  const Jb=P.J_tot-P.Jw, k=P.m_tot*P.g*P.l_cm;
+  s.tau=P.Km*(s.u-P.Ke*s.dpsi);
+  let ext=s.t<s.distEnd?s.dist:0, e=Math.abs(s.th)-C.TH_LIM;
+  if(e>0)ext+=-Math.sign(s.th)*(60*e)-2*s.dth*(s.th*s.dth>0?1:0.2);
+  const thdd=(k*Math.sin(s.th)-s.tau+P.bw*s.dpsi-P.bp*s.dth+ext)/Jb;
+  const psdd=(s.tau-P.bw*s.dpsi)/P.Jw-thdd;
+  s.dth+=thdd*dt;s.th+=s.dth*dt;s.dpsi+=psdd*dt;s.psi+=s.dpsi*dt;s.t+=dt;
+}
+const DT=1e-4;
+// ---------- LQR discreto (pesos de Bryson) ----------
+const mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+const ma=(A,B,f=1)=>A.map((r,i)=>r.map((v,j)=>v+f*B[i][j]));
+const tr=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+function expm(M){let n=M.length,nr=Math.max(...M.map(r=>r.reduce((s,v)=>s+Math.abs(v),0))),sq=Math.max(0,Math.ceil(Math.log2(nr))+1);
+  const A=M.map(r=>r.map(v=>v/2**sq));let E=A.map((r,i)=>r.map((_,j)=>+(i===j))),T=E;
+  for(let k=1;k<18;k++){T=mm(T,A).map(r=>r.map(v=>v/k));E=ma(E,T)}for(let i=0;i<sq;i++)E=mm(E,E);return E}
+function linAB(){const Jb=P.J_tot-P.Jw,k=P.m_tot*P.g*P.l_cm,c=P.Km*P.Ke+P.bw;
+  return{A:[[0,1,0],[k/Jb,-P.bp/Jb,c/Jb],[-k/Jb,P.bp/Jb,-c/P.Jw-c/Jb]],B:[[0],[-P.Km/Jb],[P.Km/P.Jw+P.Km/Jb]]}}
+function lqrd(Ts,w,Umax){const{A,B}=linAB();
+  const M=[[...A[0],B[0][0]],[...A[1],B[1][0]],[...A[2],B[2][0]],[0,0,0,0]].map(r=>r.map(v=>v*Ts));
+  const E=expm(M),Ad=E.slice(0,3).map(r=>r.slice(0,3)),Bd=E.slice(0,3).map(r=>[r[3]]);
+  const Q=[[1/w[0]**2,0,0],[0,1/w[1]**2,0],[0,0,1/w[2]**2]].map(r=>r.map(v=>v*Ts)),R=Ts/Umax**2;
+  let Pm=Q,Kd=[[0,0,0]];
+  for(let i=0;i<20000;i++){const BtP=mm(tr(Bd),Pm),den=R+mm(BtP,Bd)[0][0];Kd=mm(BtP,Ad).map(r=>r.map(v=>v/den));
+    const Pn=ma(Q,ma(mm(mm(tr(Ad),Pm),Ad),mm(tr(mm(BtP,Ad)),Kd),-1));
+    let d=0;Pn.forEach((r,a)=>r.forEach((v,b)=>d=Math.max(d,Math.abs(v-Pm[a][b])/(Math.abs(v)+1e-12))));Pm=Pn;if(d<1e-11)break}
+  return Kd[0]}
+function cpoles(){const{A,B}=linAB(),Acl=A.map((r,i)=>r.map((v,j)=>v-B[i][0]*K[j]));
+  // raíces del polinomio característico de 3er orden (Durand-Kerner)
+  const a=-(Acl[0][0]+Acl[1][1]+Acl[2][2]),m2=(i,j)=>Acl[i][i]*Acl[j][j]-Acl[i][j]*Acl[j][i],b=m2(0,1)+m2(0,2)+m2(1,2);
+  const det=Acl[0][0]*m2(1,2)-Acl[0][1]*(Acl[1][0]*Acl[2][2]-Acl[1][2]*Acl[2][0])+Acl[0][2]*(Acl[1][0]*Acl[2][1]-Acl[1][1]*Acl[2][0]);
+  const f=z=>{const z2=cm(z,z);return ca(ca(ca(cm(z2,z),cm([a,0],z2)),cm([b,0],z)),[-det,0])};
+  let r=[[0.4,0.9],[-0.65,0.72],[-1.1,-0.3]].map(z=>[z[0]*30,z[1]*30]);
+  for(let it=0;it<300;it++)r=r.map((z,i)=>{let d=[1,0];r.forEach((w,j)=>{if(j!==i)d=cm(d,[z[0]-w[0],z[1]-w[1]])});const q=cd(f(z),d);return[z[0]-q[0],z[1]-q[1]]});
+  return r}
+const cm=(x,y)=>[x[0]*y[0]-x[1]*y[1],x[0]*y[1]+x[1]*y[0]],ca=(x,y)=>[x[0]+y[0],x[1]+y[1]],cd=(x,y)=>{const n=y[0]**2+y[1]**2;return[(x[0]*y[0]+x[1]*y[1])/n,(x[1]*y[0]-x[0]*y[1])/n]};
+const fmtz=z=>Math.abs(z[1])<1e-3?z[0].toFixed(2):`${z[0].toFixed(2)}${z[1]<0?'−':'+'}${Math.abs(z[1]).toFixed(2)}j`;
+function showK(){['k1','k2','k3'].forEach((id,i)=>$(id).value=+K[i].toPrecision(5));
+  const p=cpoles(),st=p.every(z=>z[0]<0);$('poles').textContent=`Polos de lazo cerrado (continuo): ${p.sort((x,y)=>x[1]-y[1]).map(fmtz).join(', ')} rad/s — ${st?'estable':'INESTABLE'}`}
+// ---------- escena 3D (mm) ----------
+const host=$('scene'),R3=new THREE.WebGLRenderer({antialias:true});
+R3.setPixelRatio(Math.min(devicePixelRatio,2));R3.shadowMap.enabled=true;R3.shadowMap.type=THREE.PCFSoftShadowMap;host.prepend(R3.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,1,5000);cam.position.set(400,210,300);
+const orb=new THREE.OrbitControls(cam,R3.domElement);orb.target.set(0,120,-40);orb.enableDamping=true;orb.maxPolarAngle=Math.PI*0.49;orb.minDistance=200;orb.maxDistance=1400;
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x3a3f55,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.9);sun.position.set(220,480,300);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0025;sun.shadow.normalBias=1.2;
+Object.assign(sun.shadow.camera,{left:-300,right:300,top:300,bottom:-300,near:50,far:1200});scene.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.55,metalness:0.05},o));
+const mat={petg:M(0x2a3f7a),pla:M(0xf2f2ee),steel:M(0xb9bec8,{metalness:0.85,roughness:0.3}),blk:M(0x1d1f26,{roughness:0.4}),pcb:M(0x0d6b4b),red:M(0xe0115f),ground:M(0xc9cfdb,{roughness:0.95}),stop:M(0xe8a31b)};
+function mesh(g,m,p=[0,0,0],r){const o=new THREE.Mesh(g,m);o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=o.receiveShadow=true;return o}
+const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z),cyl=(r,h,s=48)=>new THREE.CylinderGeometry(r,r,h,s);
+const XZ=[Math.PI/2,0,0];// cilindros con eje Z (eje del pivote)
+const gnd=mesh(new THREE.PlaneGeometry(3000,3000),mat.ground,[0,-0.1,0],[-Math.PI/2,0,0]);gnd.castShadow=false;scene.add(gnd);
+const base=new THREE.Group();scene.add(base);
+const arm=new THREE.Group();arm.position.set(0,50,0);scene.add(arm);
+const wheel=new THREE.Group();wheel.position.set(0,140,44.1);arm.add(wheel);
+// tornillos M5 (r = 70.2 mm, cada 45°, desfasados 22.5°): no vienen en el CAD
+for(let i=0;i<8;i++){const a=(22.5+45*i)*D2R;wheel.add(mesh(cyl(4.3,5,20),mat.steel,[-70.2*Math.cos(a),70.2*Math.sin(a),11.4],XZ))}
+// piezas reales de Pendulo_Rueda_Reaccion_v3 (teselación de SolidWorks), coords (−X, Z, Y) en mm
+const b64=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer)};
+function addPart(g,d,m,off){const q=b64(d.p,Int16Array),n=b64(d.nm,Int8Array),pos=new Float32Array(q.length),nor=new Float32Array(n.length);
+  for(let i=0;i<q.length;i+=3){pos[i]=q[i]/50-off[0];pos[i+1]=q[i+1]/50-off[1];pos[i+2]=q[i+2]/50-off[2]}
+  for(let i=0;i<n.length;i++)nor[i]=n[i]/127;
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  geo.setIndex(new THREE.BufferAttribute(b64(d.i,Uint16Array),1));const o=new THREE.Mesh(geo,m);o.castShadow=o.receiveShadow=true;g.add(o)}
+mat.petg.color.set(0x55657f);mat.petg.side=mat.pla.side=mat.blk.side=THREE.DoubleSide;const matW=M(0x1f5fbf,{side:THREE.DoubleSide});
+fetch('modelo.json').then(r=>r.json()).then(D=>{addPart(base,D.base,mat.petg,[0,0,0]);addPart(arm,D.brazo,mat.pla,[0,50,0]);
+  addPart(arm,D.motor,mat.blk,[0,50,0]);addPart(wheel,D.rueda,matW,[0,190,44.1]);$('cad').textContent='Geometría: tu ensamble v3 de SolidWorks'})
+ .catch(()=>{$('cad').textContent='No se pudo cargar modelo.json'});
+const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,278,44),1,0xe0115f,14,9);scene.add(arrow);
+let framed=false;function resize(){const w=host.clientWidth,h=host.clientHeight;R3.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  if(!framed&&w>0){framed=true;const f=Math.max(1,0.95/cam.aspect);cam.position.set(420*f,250+40*(f-1),380*f)}}
+new ResizeObserver(resize).observe(host);resize();
+// ---------- osciloscopio ----------
+const sc=$('sc'),ctx=sc.getContext('2d');let hist=[];
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const cssc=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+function theme(){scene.background=new THREE.Color(cssc('--sky'));scene.fog=new THREE.Fog(scene.background,900,2200);gnd.material.color.set(cssc('--floor'))}
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);theme();
+function drawScope(){const dpr=Math.min(devicePixelRatio,2),W=sc.clientWidth,H=sc.clientHeight;if(sc.width!==W*dpr){sc.width=W*dpr;sc.height=H*dpr}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);const col=v=>cssc(v);
+  const tN=sim.t,win=6,L=W<520?28:40,yr=25,X=t=>L+(W-L-6)*(1-(tN-t)/win),Y=v=>H/2-(H/2-10)*v/yr;
+  ctx.strokeStyle=col('--line');ctx.fillStyle=col('--mute');ctx.font='12px "Red Hat Mono"';ctx.lineWidth=1;
+  [-20,-10,0,10,20].forEach(v=>{ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(W-6,Y(v));ctx.stroke();ctx.fillText(v,2,Y(v)+4)});
+  ctx.setLineDash([4,4]);[23,-23].forEach(v=>{ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(W-6,Y(v));ctx.stroke()});ctx.setLineDash([]);
+  [['--acc',h=>h[1]],['--u',h=>h[4]],['--w',h=>h[3]/5]].forEach(([c,f])=>{ctx.strokeStyle=col(c);ctx.lineWidth=2;ctx.beginPath();let st=false;
+    for(const h of hist){if(h[0]<tN-win)continue;const x=X(h[0]),y=Y(Math.max(-yr,Math.min(yr,f(h))));st?ctx.lineTo(x,y):ctx.moveTo(x,y);st=true}ctx.stroke()})}
+// ---------- bucle ----------
+let sim,run=true,c=cfg();
+function release(){readP();c=cfg();sim=makeSim($('th0').value*D2R,c);hist=[];push()}
+function push(){hist.push([sim.t,sim.th/D2R,sim.dth,sim.dpsi,sim.u,sim.tau]);if(hist.length>4000)hist.splice(0,hist.length-4000)}
+function kick(s){sim.dist=s*(+$('damp').value);sim.distEnd=sim.t+C.DUR}
+let last=performance.now(),acc=0,lastPush=0;
+function frame(now){const real=Math.min(0.05,(now-last)/1000);last=now;
+  if(run){acc+=real*(+$('speed').value);while(acc>=DT){step(sim,c,DT);acc-=DT;if(sim.t-lastPush>=0.01){push();lastPush=sim.t}}}
+  arm.rotation.z=sim.th;wheel.rotation.z=sim.psi;
+  const tq=sim.tau;arrow.visible=Math.abs(tq)>2e-3;arrow.setDirection(new THREE.Vector3(Math.sign(-tq)*Math.cos(sim.th),Math.sign(-tq)*Math.sin(sim.th),0));
+  arrow.position.set(-Math.sin(sim.th)*228,50+Math.cos(sim.th)*228,44);arrow.setLength(10+Math.min(60,Math.abs(tq)*600),12,8);
+  const st=$('st');st.textContent=sim.act?'Equilibrando':(c.on?'Apagado (|θ|>20°) — re-arma bajo 2°':'Controlador apagado');st.className='state'+(sim.act?' on':'');
+  $('hud').innerHTML=[['t',sim.t.toFixed(2)+' s'],['θ',(sim.th/D2R).toFixed(2)+'°'],['ψ̇',(sim.dpsi*60/2/Math.PI).toFixed(0)+' rpm'],['u',sim.u.toFixed(2)+' V'],['τ',(sim.tau*1000).toFixed(1)+' mN·m']].map(([a,b])=>`<span><b>${a}</b>${b}</span>`).join('');
+  orb.update();R3.render(scene,cam);drawScope();requestAnimationFrame(frame)}
+// ---------- ángulo máximo recuperable ----------
+function recovers(th0,cc){const s=makeSim(th0,cc);s.act=true;for(let i=0;i<4/DT/2;i++){step(s,cc,DT*2);if(!s.act)return false}return Math.abs(s.th)<1*D2R}
+// ---------- UI ----------
+const outs={th0:v=>v+'°',damp:v=>(v*1000).toFixed(0)+' mN·m × 20 ms',Umax:v=>v+' V',Ts:v=>v+' ms',bias:v=>v+'°',speed:v=>v+'×'};
+for(const k in outs){const map={th0:'o_th0',damp:'o_d',Umax:'o_U',Ts:'o_Ts',bias:'o_b',speed:'o_sp'};const f=()=>{$(map[k]).textContent=outs[k]($(k).value);if(k!=='th0'&&k!=='speed'&&k!=='damp'){c=cfg();if(sim){sim.next=Math.max(sim.next,sim.t)}}};$(k).addEventListener('input',f);f()}
+['cOn','cQ','cTrim','cArm'].forEach(id=>$(id).addEventListener('change',()=>{c=cfg()}));
+['k1','k2','k3'].forEach((id,i)=>$(id).addEventListener('change',()=>{const v=parseFloat($(id).value);if(isFinite(v)){K[i]=v;showK()}}));
+$('pars').addEventListener('change',()=>{readP();showK()});
+$('bRel').onclick=release;
+$('bPause').onclick=()=>{run=!run;$('bPause').textContent=run?'Pausa':'Continuar'};
+$('bL').onclick=()=>kick(1);$('bR').onclick=()=>kick(-1);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft'){kick(1);e.preventDefault()}if(e.key==='ArrowRight'){kick(-1);e.preventDefault()}});
+$('bLqr').onclick=()=>{readP();const w=['w1','w2','w3'].map(id=>parseFloat($(id).value));w[0]*=D2R;K=lqrd(cfg().Ts,w,cfg().Umax);showK()};
+$('bKdef').onclick=()=>{K=KDEF.slice();showK()};
+$('bMax').onclick=()=>{readP();const cc=cfg();cc.on=true;$('maxres').textContent='Calculando…';
+  setTimeout(()=>{let lo=0,hi=22*D2R;if(!recovers(0.5*D2R,cc)){$('maxres').textContent='No recupera ni 0.5° con estos ajustes.';return}
+    for(let i=0;i<9;i++){const m=(lo+hi)/2;recovers(m,cc)?lo=m:hi=m}
+    $('maxres').textContent=`≈ ${(lo/D2R).toFixed(1)}° (Umax ${cc.Umax} V, Ts ${(cc.Ts*1000).toFixed(0)} ms)`},30)};
+$('bCsv').onclick=async()=>{const t0=sim.t-10,rows=hist.filter(h=>h[0]>=t0).map(h=>[h[0].toFixed(3),h[1].toFixed(4),h[2].toFixed(4),h[3].toFixed(3),h[4].toFixed(3),h[5].toFixed(5)].join(','));
+  const txt='t_s,theta_deg,dtheta_rads,dpsi_rads,u_V,tau_Nm\n'+rows.join('\n');
+  try{await navigator.clipboard.writeText(txt);$('bCsv').textContent='Copiado ✓'}catch(e){$('bCsv').textContent='No se pudo copiar'}setTimeout(()=>$('bCsv').textContent='Copiar CSV (10 s)',1800)};
+showK();release();requestAnimationFrame(frame);
+window.__sim={get s(){return sim},recovers,lqrd,cfg,K:()=>K,cpoles};
+}
+</script>
+</body>
+</html>

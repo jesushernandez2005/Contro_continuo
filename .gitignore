@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# MATLAB / Simulink
+*.asv
+*.autosave
+*.slxc
+slprj/
+codegen/
+*.mex*
+
+# Arduino
+build/
+
+# SolidWorks (temporales)
+~$*
+*.SLDBAK
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
